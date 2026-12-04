@@ -1,79 +1,79 @@
-# Nettoyage des downloads (`cleanup_downloads.sh`)
+# Cleanup of the downloads (`cleanup_downloads.sh`)
 
-## 🎯 Objectif
+## 🎯 Objective
 
-Automatiser le **nettoyage hebdomadaire** des dossiers de downloads temporaires sur le conteneur LXC **`docker-ptr`**, avec :
+Automate the **weekly cleanup** of the temporary downloads folders on the LXC container **`docker-ptr`**, with:
 
-- Suppression des fichiers de plus de **168 heures (7 jours)** dans :
+- Deletion of the files older than **168 hours (7 days)** in:
   - `/downloads/incoming/medias`
   - `/downloads/incoming/music`
-- Suppression des **dossiers vides** résiduels.
-- Génération d’un **log propre** (un seul run à la fois) : `/var/log/cleanup_downloads.log`
-- Envoi d’un **rapport détaillé sur Discord** :
-  - Résumé par dossier (avant / après / nombre de fichiers supprimés)
-  - Log complet joint en **pièce jointe**.
+- Deletion of the residual **empty folders**.
+- Generation of a **clean log** (one single run at a time): `/var/log/cleanup_downloads.log`
+- Sending of a **detailed report on Discord**:
+  - Summary per folder (before / after / number of deleted files)
+  - Complete log attached as an **attachment**.
 
-Ce script est prévu pour tourner **1 fois par semaine via cron** sur `docker-ptr`.
+This script is designed to run **once a week through cron** on `docker-ptr`.
 
 ---
 
-## 📂 Emplacement et nom du script
+## 📂 Location and name of the script
 
-- Hôte : conteneur LXC **`docker-ptr`**
-- Script :
+- Host: LXC container **`docker-ptr`**
+- Script:
   ```bash
   /home/scripts/cleanup_downloads.sh
   ```
 
 ---
 
-## ⚙️ Dossiers concernés
+## ⚙️ Concerned folders
 
-Le script traite **exactement** ces deux répertoires :
+The script processes **exactly** these two directories:
 
 - `/downloads/incoming/medias`
 - `/downloads/incoming/music`
 
-Les deux répertoires doivent être **accessibles dans le LXC** (typiquement montés depuis OMV via NFS).
+The two directories must be **accessible in the LXC** (typically mounted from OMV through NFS).
 
 ---
 
-## ⏱️ Rétention
+## ⏱️ Retention
 
-- Rétention actuelle : **168 heures** (7 jours)
-- Paramètre dans le script :
+- Current retention: **168 hours** (7 days)
+- Parameter in the script:
   ```bash
   MIN_AGE_HOURS=168
   ```
 
-Tous les fichiers plus vieux que cette durée sont candidats à la suppression (hors fichiers `.nfs*`).
+All the files older than this duration are candidates for deletion (except the `.nfs*` files).
 
 ---
 
-## 🧩 Pré-requis
+## 🧩 Prerequisites
 
-Sur le conteneur `docker-ptr` :
+On the `docker-ptr` container:
 
-1. **Binaire `jq`** (installé automatiquement si absent)
-2. **`curl`** (normalement déjà présent)
-3. Accès réseau sortant vers Discord (port HTTPS 443)
-4. Dossier `/home/scripts` présent (sinon créé manuellement) :
+1. **`jq` binary** (installed automatically if missing)
+2. **`curl`** (normally already present)
+3. Outgoing network access to Discord (HTTPS port 443)
+4. `/home/scripts` folder present (otherwise created manually):
    ```bash
    mkdir -p /home/scripts
    ```
 
 ---
 
-## 🧾 Contenu fonctionnel du script
+## 🧾 Functional content of the script
 
-### 1. Variables principales
+### 1. Main variables
 
-- **Discord Webhook** (déjà configuré dans le script) :
+- **Discord Webhook** (already configured in the script):
 
   ```bash
   WEBHOOK_URL="https://discord.com/api/webhooks/…"
   ```
-- **Dossiers à nettoyer** :
+- **Folders to clean**:
 
   ```bash
   DIRS=(
@@ -81,57 +81,57 @@ Sur le conteneur `docker-ptr` :
     "/downloads/incoming/music"
   )
   ```
-- **Rétention (168h)** :
+- **Retention (168h)**:
 
   ```bash
   MIN_AGE_HOURS=168
   ```
-- **Fichier de log** :
+- **Log file**:
 
   ```bash
   LOG_FILE="/var/log/cleanup_downloads.log"
   ```
 
-### 2. Comportement détaillé
+### 2. Detailed behavior
 
-Pour chaque dossier de `DIRS` :
+For each folder of `DIRS`:
 
-1. Mesure la **taille avant** avec `du -sh`.
-2. Cherche les fichiers **plus vieux que la rétention**, en excluant les `.nfs*` :
+1. Measures the **size before** with `du -sh`.
+2. Looks for the files **older than the retention**, excluding the `.nfs*`:
    ```bash
    find "$DIR" -type f -mmin +"$min_age_minutes" ! -name '.nfs*' -print
    ```
-3. Supprime chaque fichier trouvé et compte le nombre de suppressions.
-4. Supprime les **répertoires vides** restants :
+3. Deletes each file found and counts the number of deletions.
+4. Deletes the remaining **empty directories**:
    ```bash
    find "$DIR" -mindepth 1 -type d -empty -print -delete
    ```
-5. Mesure la **taille après** (`du -sh`).
+5. Measures the **size after** (`du -sh`).
 
-Les informations sont enregistrées dans le log et résumées dans le message Discord.
+The information is recorded in the log and summarized in the Discord message.
 
 ---
 
-## 📝 Gestion du log
+## 📝 Log management
 
-- Fichier : `/var/log/cleanup_downloads.log`
-- À chaque exécution, le log est **réinitialisé** :
+- File: `/var/log/cleanup_downloads.log`
+- At each run, the log is **reset**:
   ```bash
   : > "$LOG_FILE"
   ```
-- Le fichier joint envoyé à Discord contient **uniquement le dernier run**, avec :
-  - Date/heure
-  - Dossiers traités
-  - Taille avant / après
-  - Liste des fichiers supprimés
-  - Dossiers vides supprimés
-  - Messages d’erreur éventuels (ex. permissions).
+- The file attached and sent to Discord contains **only the last run**, with:
+  - Date/time
+  - Processed folders
+  - Size before / after
+  - List of the deleted files
+  - Deleted empty folders
+  - Possible error messages (e.g. permissions).
 
 ---
 
-## 💬 Notification Discord
+## 💬 Discord notification
 
-Le script construit un message multi-ligne du type :
+The script builds a multi-line message of this type:
 
 ```text
 📂 Cleanup downloads (docker-ptr)
@@ -152,98 +152,98 @@ Résumé par répertoire :
 Log complet en pièce jointe.
 ```
 
-Le contenu est envoyé avec `jq -Rs` pour respecter le format JSON de Discord et la limite de **2000 caractères** sur le champ `content`.
-Le log est joint comme fichier texte via `curl -F "file=@…"`.
+The content is sent with `jq -Rs` to respect the JSON format of Discord and the limit of **2000 characters** on the `content` field.
+The log is attached as a text file through `curl -F "file=@…"`.
 
 ---
 
-## 🔐 Particularités NFS (`.nfs*`)
+## 🔐 NFS specifics (`.nfs*`)
 
-Les fichiers de type `.nfsXXXXXXXX` sont **propres à NFS** et apparaissent lorsque :
+The files of type `.nfsXXXXXXXX` are **specific to NFS** and appear when:
 
-- un fichier est supprimé côté serveur,
-- mais encore ouvert par un process côté client (lecteur, client torrent, etc.).
+- a file is deleted on the server side,
+- but still open by a process on the client side (player, torrent client, etc.).
 
-Pour éviter les erreurs répétées et inutiles, le script **ignore** ces fichiers :
+To avoid repeated and useless errors, the script **ignores** these files:
 
 ```bash
 ! -name '.nfs*'
 ```
 
-Ils seront nettoyés automatiquement par NFS une fois qu’aucun process ne les utilise.
+They are cleaned automatically by NFS once no process uses them anymore.
 
 ---
 
-## 🚀 Installation / Mise à jour
+## 🚀 Installation / Update
 
-1. Sur `docker-ptr` :
+1. On `docker-ptr`:
 
    ```bash
    mkdir -p /home/scripts
    nano /home/scripts/cleanup_downloads.sh
    ```
-2. Coller le script complet fourni.
-3. Rendre le script exécutable :
+2. Paste the complete script provided.
+3. Make the script executable:
 
    ```bash
    chmod +x /home/scripts/cleanup_downloads.sh
    ```
-4. Test manuel :
+4. Manual test:
 
    ```bash
    /home/scripts/cleanup_downloads.sh
    tail -n 80 /var/log/cleanup_downloads.log
    ```
-5. Vérifier que :
+5. Check that:
 
-   - un message apparaît bien sur Discord,
-   - le log (`cleanup_downloads.log`) décrit uniquement le dernier run,
-   - les tailles avant/après et le nombre de fichiers supprimés sont cohérents.
+   - a message appears on Discord,
+   - the log (`cleanup_downloads.log`) describes only the last run,
+   - the sizes before/after and the number of deleted files are consistent.
 
 ---
 
-## ⏲️ Cron : exécution automatique hebdomadaire
+## ⏲️ Cron: weekly automatic execution
 
-Pour lancer le script **une fois par semaine** (dimanche à 04h00) sur `docker-ptr` :
+To run the script **once a week** (Sunday at 04:00) on `docker-ptr`:
 
 ```bash
 crontab -e
 ```
 
-Ajouter la ligne suivante :
+Add the following line:
 
 ```cron
 0 4 * * 0 /home/scripts/cleanup_downloads.sh
 ```
 
-> ⚠️ Le chemin doit rester **absolu** (`/home/scripts/...`) pour être compatible avec cron.
+> ⚠️ The path must remain **absolute** (`/home/scripts/...`) to be compatible with cron.
 
 ---
 
-## 🔧 Personnalisation future
+## 🔧 Future customization
 
-- **Modifier la rétention** :Changer :
+- **Modify the retention**: Change:
 
   ```bash
   MIN_AGE_HOURS=168
   ```
 
-  Exemple pour 3 jours :
+  Example for 3 days:
 
   ```bash
   MIN_AGE_HOURS=72
   ```
-- **Ajouter / retirer des dossiers** :Modifier la liste :
+- **Add / remove folders**: Modify the list:
 
   ```bash
   DIRS=(
     "/downloads/incoming/medias"
     "/downloads/incoming/music"
-    # Ajouter ici un autre dossier éventuel
+    # Add another folder here if needed
   )
   ```
-- **Changer le webhook Discord** :
-  Modifier la valeur de :
+- **Change the Discord webhook**:
+  Modify the value of:
 
   ```bash
   WEBHOOK_URL="..."
@@ -251,13 +251,13 @@ Ajouter la ligne suivante :
 
 ---
 
-## ✅ Résumé
+## ✅ Summary
 
-Ce script `cleanup_downloads.sh` assure :
+This `cleanup_downloads.sh` script ensures:
 
-- un nettoyage **automatique, sécurisé et tracé** des dossiers de downloads temporaires,
-- un log clair, limité au **dernier run**,
-- une **visibilité complète** via Discord (résumé + log joint),
-- la compatibilité avec NFS grâce à l’exclusion des `.nfs*`.
+- an **automatic, secure and traced** cleanup of the temporary downloads folders,
+- a clear log, limited to the **last run**,
+- a **complete visibility** through Discord (summary + attached log),
+- compatibility with NFS thanks to the exclusion of the `.nfs*`.
 
-Il est prêt à être utilisé en production dans le LXC `docker-ptr` avec une exécution hebdomadaire via cron.
+It is ready to be used in production in the `docker-ptr` LXC with a weekly execution through cron.
