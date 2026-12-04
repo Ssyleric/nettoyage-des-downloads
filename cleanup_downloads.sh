@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # ------------ CONFIG ------------
-WEBHOOK_URL="https://discord.com/api/webhooks/1234567890987654321/khsbdfghiebdghasblibfkshdbgklasjdbgkvjdsbvkjdsbskbjv"
+WEBHOOK_URL="<WEBHOOK_URL>"
 
 DIRS=(
   "/downloads/incoming/medias"
